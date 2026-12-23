@@ -1,4 +1,4 @@
-import os, math, tempfile, urllib.request
+import os, math, tempfile, urllib.request, base64
 import cv2
 import mediapipe as mp
 import streamlit as st
@@ -119,32 +119,43 @@ st.set_page_config(page_title="ประเมินท่าทางการ�
 st.markdown("""<style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap');
 html, body, [class*="st-"]:not([data-testid="stIconMaterial"]) {font-family:'IBM Plex Sans Thai',sans-serif}
-.hero {padding:40px 32px; border-radius:28px; color:#fff; text-align:center;
- background:linear-gradient(120deg,#4f46e5,#db2777,#ea580c,#4f46e5); background-size:300% 300%; animation:flow 10s ease infinite}
-.hero h1 {color:#fff; font-size:2.3rem; margin:0; padding:0}
-.hero p {margin:10px 0 0}
-@keyframes flow {0%,100% {background-position:0% 50%} 50% {background-position:100% 50%}}
-.steps {display:flex; gap:12px; flex-wrap:wrap; margin:18px 0}
-.steps div {flex:1; min-width:150px; padding:14px; border-radius:18px; color:#fff; font-weight:600; text-align:center}
-[data-testid="stFileUploaderDropzone"] {border:2px dashed #db2777; border-radius:20px}
-.stButton button {background:linear-gradient(90deg,#4f46e5,#db2777); color:#fff; border:0; border-radius:999px; padding:14px; transition:transform .2s, box-shadow .2s}
-.stButton button:hover {color:#fff; transform:translateY(-3px); box-shadow:0 10px 24px #db277766}
-.gauge {width:190px; height:190px; border-radius:50%; margin:20px auto; display:grid; place-items:center; animation:pop .6s ease-out}
-.gauge span {width:150px; height:150px; border-radius:50%; background:#fff; display:grid; place-items:center; font-size:4.5rem; font-weight:700}
-.badge {display:table; margin:0 auto 20px; padding:10px 24px; border-radius:999px; color:#fff; font-size:1.2rem; font-weight:700}
-.tip {padding:16px 20px; margin:10px 0; border-radius:18px; color:#1e1b4b; background:linear-gradient(100deg,#e0e7ff,#fce7f3)}
-@keyframes pop {from {transform:scale(.6); opacity:0}}
-@media (prefers-reduced-motion:reduce) {.hero,.gauge {animation:none}}
+.stApp {background:radial-gradient(circle at 50% 0%,#10233f,#070b16 55%); color:#eef4ff}
+.stApp p, .stApp label, .stApp h3, .stApp li {color:#eef4ff}
+header[data-testid="stHeader"] {background:transparent}
+.top {display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; font-weight:700; font-size:1.2rem}
+.top i {color:#22e6e6; font-style:normal}
+.pill {border:1px solid #22e6e655; border-radius:999px; padding:5px 14px; font-size:.8rem; background:#22e6e612}
+.hero {border:1px solid #ffffff1a; border-radius:24px; padding:24px; background:#111a2ecc; box-shadow:0 0 40px #22e6e614}
+.hero h1 {font-size:2rem; color:#fff; padding:12px 0 6px}
+.hero h1 span {background:linear-gradient(90deg,#22e6e6,#8b5cf6); -webkit-background-clip:text; color:transparent}
+.step {font-weight:700; margin:22px 0 6px}
+.step b {display:inline-block; width:26px; text-align:center; border-radius:8px; background:#22e6e626; color:#22e6e6; margin-right:8px}
+[data-testid="stFileUploaderDropzone"] {background:#0d1526; border:2px dashed #3b4a6b; border-radius:20px; padding:28px}
+[data-testid="stRadio"] [role="radiogroup"] {display:grid; grid-template-columns:1fr 1fr; gap:12px}
+[data-testid="stRadio"] [role="radiogroup"] label {margin:0; padding:18px; border-radius:18px; border:1px solid #ffffff1f; background:#111a2e}
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {border-color:#22e6e6; box-shadow:0 0 18px #22e6e655}
+[data-testid="stExpander"] details {background:#111a2e; border-radius:18px; border-color:#ffffff1f}
+.stButton button {background:linear-gradient(90deg,#22e6e6,#8b5cf6); border:0; border-radius:16px; padding:15px; box-shadow:0 0 24px #22e6e655}
+.stButton button p {color:#06101f !important; font-weight:700; font-size:1.1rem}
+.stButton button:disabled {opacity:.6}
+.scan {border:1px solid #ffffff1a; border-radius:24px; padding:20px; background:#0d1526; text-align:center; margin-top:18px}
+.scan img {width:min(260px,80%); margin:14px 0}
+.gauge {width:190px; height:190px; border-radius:50%; margin:20px auto; display:grid; place-items:center}
+.gauge span {width:150px; height:150px; border-radius:50%; background:#0d1526; display:grid; place-items:center; font-size:4.5rem; font-weight:700}
+.badge {display:table; margin:0 auto 20px; padding:10px 24px; border-radius:999px; font-size:1.2rem; font-weight:700; color:#fff}
+.tip {padding:16px 20px; margin:10px 0; border-radius:18px; border:1px solid #22e6e644; background:#111a2e}
 </style>""", unsafe_allow_html=True)
 
 st.markdown(
-    '<div class="hero"><h1>ท่าทำงานของคุณเสี่ยงแค่ไหน</h1><p>ประเมินท่าทางด้วย RULA จากคลิปวิดีโอ</p></div>'
-    '<div class="steps"><div style="background:#4f46e5">🎥 1. ถ่ายด้านข้าง<br>กล้องนิ่ง คนเดียว</div>'
-    '<div style="background:#db2777">⬆️ 2. อัปโหลดคลิป<br>เลือกด้านที่เห็น</div>'
-    '<div style="background:#c2410c">✨ 3. รับผลประเมิน<br>พร้อมคำแนะนำ</div></div>', unsafe_allow_html=True)
+    '<div class="top"><div>RULA<i>.Vision</i></div><div class="pill">🟢 AI พร้อมใช้งาน</div></div>'
+    '<div class="hero"><span class="pill">AI 2D Pose Screening</span>'
+    '<h1>ท่าทำงานของคุณ<span>เสี่ยงแค่ไหน</span></h1>'
+    'อัปโหลดคลิปที่ถ่ายด้านข้าง เห็นลำตัวและแขนชัดเจน มีคนเดียวในภาพ และกล้องนิ่ง</div>'
+    '<div class="step"><b>1</b>เลือกคลิปวิดีโอ</div>', unsafe_allow_html=True)
 
-video = st.file_uploader("เลือกคลิปวิดีโอ", type=["mp4", "mov", "avi"])
-side = st.radio("ด้านที่หันเข้าหากล้อง", ["ซ้าย", "ขวา"], horizontal=True)
+video = st.file_uploader("เลือกคลิปวิดีโอ", type=["mp4", "mov", "avi"], label_visibility="collapsed")
+st.markdown('<div class="step"><b>2</b>ด้านที่หันเข้าหากล้อง</div>', unsafe_allow_html=True)
+side = st.radio("ด้านที่หันเข้าหากล้อง", ["ซ้าย", "ขวา"], horizontal=True, label_visibility="collapsed")
 with st.expander("ข้อมูลที่กล้องมองไม่ชัด (กรอกตามงานจริง)"):
     force = st.selectbox("น้ำหนักหรือแรงที่ใช้", [0, 1, 2, 3], format_func=lambda i: [
         "น้อยกว่า 2 กก. เป็นครั้งคราว", "2–10 กก. เป็นครั้งคราว",
@@ -163,7 +174,17 @@ with st.expander("ข้อมูลที่กล้องมองไม่�
         "legs": 2 if chk("ขาและเท้าไม่มีที่รองรับหรือไม่สมดุล") else 1,
     }
 
-if video and st.button("ประเมินความเสี่ยง", type="primary", use_container_width=True):
+run = st.button("⚡ เริ่มวิเคราะห์ท่าทาง", disabled=not video, use_container_width=True)
+if not run:
+    svg = base64.b64encode("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 250">
+<g fill="none" stroke="#22e6e6" stroke-width="2"><path d="M10 30V10H30M170 10H190V30M10 220V240H30M170 240H190V220"/>
+<circle cx="100" cy="50" r="12"/><path d="M100 62V85L125 110L150 103" stroke-width="4"/></g>
+<path d="M100 85V145L85 210M100 145L115 208" fill="none" stroke="#6d5cf6" stroke-width="4"/>
+<g fill="#22e6e6"><circle cx="100" cy="85" r="5"/><circle cx="125" cy="110" r="5"/><circle cx="150" cy="103" r="5"/><circle cx="100" cy="145" r="5"/><circle cx="85" cy="210" r="5"/><circle cx="115" cy="208" r="5"/></g>
+<rect x="12" width="176" height="3" fill="#22e6e6" opacity=".7"><animate attributeName="y" values="20;225;20" dur="3.5s" repeatCount="indefinite"/></rect></svg>""".encode()).decode()
+    st.markdown(f'<div class="scan">AI POSE SCANNER • STANDBY<br><img src="data:image/svg+xml;base64,{svg}" alt="ภาพจำลองโครงร่าง">'
+                '<br><b>พร้อมตรวจจับจุดข้อต่อและคำนวณมุม</b><br>อัปโหลดคลิปแล้วกดเริ่มวิเคราะห์</div>', unsafe_allow_html=True)
+else:
     with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(video.name)[1]) as f:
         f.write(video.getvalue())
     try:
