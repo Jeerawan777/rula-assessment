@@ -119,12 +119,29 @@ st.set_page_config(page_title="ประเมินท่าทางการ�
 st.markdown("""<style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap');
 html, body, [class*="st-"]:not([data-testid="stIconMaterial"]) {font-family:'IBM Plex Sans Thai',sans-serif}
-.result {border-left:10px solid; padding:8px 20px; margin:16px 0}
-.result b {font-size:4rem; line-height:1.1}
+.hero {padding:40px 32px; border-radius:28px; color:#fff; text-align:center;
+ background:linear-gradient(120deg,#4f46e5,#db2777,#ea580c,#4f46e5); background-size:300% 300%; animation:flow 10s ease infinite}
+.hero h1 {color:#fff; font-size:2.3rem; margin:0; padding:0}
+.hero p {margin:10px 0 0}
+@keyframes flow {0%,100% {background-position:0% 50%} 50% {background-position:100% 50%}}
+.steps {display:flex; gap:12px; flex-wrap:wrap; margin:18px 0}
+.steps div {flex:1; min-width:150px; padding:14px; border-radius:18px; color:#fff; font-weight:600; text-align:center}
+[data-testid="stFileUploaderDropzone"] {border:2px dashed #db2777; border-radius:20px}
+.stButton button {background:linear-gradient(90deg,#4f46e5,#db2777); color:#fff; border:0; border-radius:999px; padding:14px; transition:transform .2s, box-shadow .2s}
+.stButton button:hover {color:#fff; transform:translateY(-3px); box-shadow:0 10px 24px #db277766}
+.gauge {width:190px; height:190px; border-radius:50%; margin:20px auto; display:grid; place-items:center; animation:pop .6s ease-out}
+.gauge span {width:150px; height:150px; border-radius:50%; background:#fff; display:grid; place-items:center; font-size:4.5rem; font-weight:700}
+.badge {display:table; margin:0 auto 20px; padding:10px 24px; border-radius:999px; color:#fff; font-size:1.2rem; font-weight:700}
+.tip {padding:16px 20px; margin:10px 0; border-radius:18px; color:#1e1b4b; background:linear-gradient(100deg,#e0e7ff,#fce7f3)}
+@keyframes pop {from {transform:scale(.6); opacity:0}}
+@media (prefers-reduced-motion:reduce) {.hero,.gauge {animation:none}}
 </style>""", unsafe_allow_html=True)
 
-st.title("ท่าทำงานของคุณเสี่ยงแค่ไหน")
-st.write("อัปโหลดคลิปที่ถ่าย**ด้านข้าง** เห็นลำตัวและแขนชัดเจน มีคนเดียวในภาพ และกล้องนิ่ง")
+st.markdown(
+    '<div class="hero"><h1>ท่าทำงานของคุณเสี่ยงแค่ไหน</h1><p>ประเมินท่าทางด้วย RULA จากคลิปวิดีโอ</p></div>'
+    '<div class="steps"><div style="background:#4f46e5">🎥 1. ถ่ายด้านข้าง<br>กล้องนิ่ง คนเดียว</div>'
+    '<div style="background:#db2777">⬆️ 2. อัปโหลดคลิป<br>เลือกด้านที่เห็น</div>'
+    '<div style="background:#c2410c">✨ 3. รับผลประเมิน<br>พร้อมคำแนะนำ</div></div>', unsafe_allow_html=True)
 
 video = st.file_uploader("เลือกคลิปวิดีโอ", type=["mp4", "mov", "avi"])
 side = st.radio("ด้านที่หันเข้าหากล้อง", ["ซ้าย", "ขวา"], horizontal=True)
@@ -161,8 +178,12 @@ if video and st.button("ประเมินความเสี่ยง", ty
     ranked = sorted(results, key=lambda r: r["total"])
     rep = ranked[int(0.9 * (len(ranked) - 1))]  # เปอร์เซ็นไทล์ 90 ลดผลจากเฟรมที่จับผิด
     text, color = level(rep["total"])
-    st.markdown(f'<div class="result" style="border-color:{color}"><b style="color:{color}">'
-                f'{rep["total"]}</b> / 7<h3>{text}</h3></div>', unsafe_allow_html=True)
+    pct = rep["total"] / 7 * 100
+    st.markdown(f'<div class="gauge" style="background:conic-gradient({color} {pct}%, #e5e7eb 0)">'
+                f'<span style="color:{color}">{rep["total"]}</span></div>'
+                f'<div class="badge" style="background:{color}">{text}</div>', unsafe_allow_html=True)
+    if rep["total"] <= 2:
+        st.balloons()
     st.image(rep["image"], caption=f"ท่าที่ใช้สรุปผล วินาทีที่ {rep['time']:.1f}")
     st.subheader("คะแนนตามเวลา")
     st.line_chart({"วินาที": [r["time"] for r in results],
@@ -178,6 +199,6 @@ if video and st.button("ประเมินความเสี่ยง", ty
         if o["muscle"]:
             tips.append("**การทำซ้ำหรือค้างท่า**: พักสั้น ๆ เป็นระยะ และสลับงาน")
         for t in tips or ["ทบทวนการจัดสถานีงานโดยรวม และให้ผู้เชี่ยวชาญตรวจสอบ"]:
-            st.markdown("- " + t)
+            st.markdown(f'<div class="tip">\n\n💡 {t}\n\n</div>', unsafe_allow_html=True)
 
 st.caption("ผลนี้เป็นการคัดกรองเบื้องต้นจากภาพ 2 มิติ ควรให้ผู้ประเมินตรวจสอบก่อนนำไปใช้")
